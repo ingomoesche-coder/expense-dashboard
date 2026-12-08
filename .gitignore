@@ -1,0 +1,7 @@
+# macOS-Systemdateien
+.DS_Store
+
+# Rohdaten nie veröffentlichen – die Daten stecken bereits in index.html
+*.csv
+*.xlsx
+*.zip

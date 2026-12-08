@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ausgaben-Dashboard</title>
+<style>
+/* VOICE: ruhig und selbstbewusst – wie die Finanzseite einer guten Zeitung.
+   IDEA: eine Antwort zuerst, dann die Belege, dann die Einzelposten.
+   PICTURE: Trendlinie Gesamt + wachsende Kategorie; darunter Kategorienbalken.
+   COLOUR: Weiß, fast schwarze Schrift, Grautöne; ein Rotorange nur für „falsche Richtung“.
+   TYPE: Systemschrift, gleich breite Ziffern; LAYOUT: eine Spalte, max. 1120 px, viel Luft. */
+:root{--bg:#fff;--ink:#14171c;--mute:#646b75;--soft:#9aa2ad;--line:#e7e9ed;--zone:#f6f7f9;--bar:#aeb5be;--acc:#d6461f;--good:#2e7d4f;--accsoft:#fdf0eb}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.wrap{max-width:1120px;margin:0 auto;padding:0 max(5vw,18px)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+h1,h2{letter-spacing:-.015em;margin:0}
+h2{font-size:21px;line-height:1.2}
+.sec{padding:44px 0;border-top:1px solid var(--line)}
+.sec .lead{color:var(--mute);margin:6px 0 22px;font-size:15px;max-width:70ch}
+button,select{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+button:hover,select:hover{border-color:var(--soft)}
+:focus-visible{outline:3px solid #8fb3ff;outline-offset:2px}
+.acc{color:var(--acc)}.mute{color:var(--mute)}.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:22px 0 0}
+.top .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.brand{font-size:15px;font-weight:600}.brand span{display:block;font-weight:400;color:var(--mute);font-size:14px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.actions .primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.notice{margin-top:14px;padding:12px 16px;border-radius:8px;background:var(--zone);font-size:15px}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">Ausgaben-Dashboard<span id="srcline">wird geladen …</span></div>
+    <div class="actions">
+      <button id="addbtn">Neue CSV-Datei laden</button>
+      <button id="savebtn" class="primary hide">Als neue Dashboard-Datei speichern</button>
+      <input type="file" id="file" accept=".csv,text/csv" multiple class="hide">
+    </div>
+  </div>
+  <div class="wrap"><div id="notice" class="notice hide" role="status"></div></div>
+</header>
+
+<main id="main">
+<style>
+.hero{padding:34px 0 40px}
+.asof{font-size:14px;color:var(--mute);margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.asof::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--soft)}
+.hero h1{font-size:clamp(28px,4.2vw,44px);line-height:1.08;text-wrap:balance;max-width:24ch;font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,40px);margin-top:30px}
+@media(max-width:720px){.kpis{grid-template-columns:minmax(0,1fr)}}
+.kpi{border-top:2px solid var(--ink);padding-top:12px}
+.kpi.warn{border-top-color:var(--acc)}
+.kpi .lab{font-size:14px;color:var(--mute)}
+.kpi .val{font-size:clamp(30px,3.6vw,40px);font-weight:650;line-height:1.1;margin:6px 0 4px;letter-spacing:-.02em}
+.kpi .sub{font-size:14px;color:var(--mute)}
+.kpi .qn{font-size:13px;color:var(--mute);margin-top:6px;padding-left:18px;position:relative}
+.kpi .qn::before{content:"i";position:absolute;left:0;top:2px;width:13px;height:13px;border-radius:50%;border:1px solid var(--soft);font:600 9px/12px Georgia,serif;text-align:center;color:var(--mute)}
+.quality{margin-top:34px;background:var(--zone);border-radius:12px;padding:20px 22px;max-width:860px}
+.quality h3{font-size:16px;margin:0 0 4px}
+.quality .verdict2{margin:0 0 10px;font-size:15px}
+.quality ul{margin:0;padding-left:20px;font-size:15px}.quality li{margin:6px 0}
+.quality ul ul{margin-top:4px;font-size:14px;color:var(--mute)}
+.quality button{margin-top:12px;min-height:40px;font-size:14px}
+.asof.stale{color:var(--ink)}
+.kpi.good{border-top-color:var(--good)}.good{color:var(--good)}
+.verdict{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:14px;font-weight:650;padding:3px 10px 3px 8px;border-radius:99px}
+.verdict.bad{background:var(--accsoft);color:var(--acc)}.verdict.ok{background:#ecf6f0;color:var(--good)}.verdict.same{background:var(--zone);color:var(--mute)}
+</style>
+<section class="hero">
+  <div class="wrap">
+    <p class="asof" id="asof"></p>
+    <h1 id="headline"></h1>
+    <div class="kpis" id="kpis"></div>
+    <div class="quality" id="quality"></div>
+  </div>
+</section>
+
+<style>
+.fig{position:relative;height:340px;margin-top:4px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);box-shadow:0 4px 14px rgba(20,23,28,.08);border-radius:8px;padding:8px 12px;font-size:14px;line-height:1.45;white-space:nowrap;transform:translate(-50%,-100%);z-index:2}
+.tip b{display:block;font-size:13px;color:var(--mute);font-weight:500}
+@media(max-width:520px){.fig{height:280px}}
+</style>
+<section class="sec">
+  <div class="wrap">
+    <h2 id="trendhead">Monatliche Ausgaben</h2>
+    <p class="lead" id="trendlead"></p>
+    <div class="fig" id="trendfig"><svg id="trend" role="img" aria-label="Linien­diagramm der monatlichen Ausgaben"></svg><div class="tip hide" id="tip"></div></div>
+  </div>
+</section>
+
+<style>
+.bars{display:grid;gap:14px}
+.brow{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);gap:6px 18px;align-items:center}
+.brow .name{font-size:15px}
+.brow .track{display:flex;align-items:center;gap:12px}
+.brow .bar{height:22px;border-radius:3px;background:var(--bar);flex:none}
+.brow .v{font-size:15px;font-weight:600}
+.brow.warn .bar{background:var(--acc)}
+.brow .note{grid-column:2;font-size:13.5px;color:var(--acc);margin-top:-4px}
+.brow .note2{grid-column:2;font-size:13px;color:var(--mute);margin-top:-6px}
+@media(max-width:560px){.brow{grid-template-columns:minmax(0,1fr)}.brow .note,.brow .note2{grid-column:1}}
+</style>
+<section class="sec">
+  <div class="wrap">
+    <h2>Wohin das Geld fließt</h2>
+    <p class="lead" id="barlead"></p>
+    <div class="bars" id="bars"></div>
+  </div>
+</section>
+
+<style>
+.filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(190px,100%),1fr));gap:12px 16px;align-items:end;margin-bottom:12px}
+.filters label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.filters input{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);width:100%}
+.filters input:hover{border-color:var(--soft)}
+.filters select{width:100%}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.pair label{gap:4px}
+.wide{grid-column:span 2}
+@media(max-width:520px){.wide{grid-column:auto}}
+.fbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:14px}
+.fbar .bad{color:var(--acc);font-size:14px}
+#fflag[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sum{margin-left:auto;font-size:15px;color:var(--mute)}
+@media(max-width:600px){.fbar .sum{margin-left:0}}.sum b{color:var(--ink)}
+.tscroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;font-weight:500;color:var(--mute);text-align:left;padding:8px 10px;border-bottom:1px solid var(--ink);white-space:nowrap}
+th button{border:0;background:none;min-height:32px;padding:0;color:inherit;font-size:13px;font-weight:600}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.r{text-align:right}
+.tag{display:inline-block;font-size:12px;line-height:1.5;padding:0 7px;border:1px solid var(--soft);border-radius:99px;color:var(--mute);margin:2px 0 0 6px;white-space:nowrap}
+td.note{color:var(--mute);font-size:14px}
+.rej{margin-top:22px;font-size:14px;color:var(--mute)}
+.rej summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
+.rej li{margin:4px 0}
+@media(max-width:600px){
+ .sum{margin-left:0;width:100%}
+ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+ .stack td{border:0;padding:0}.stack td.d{color:var(--mute)}.stack td.r{grid-column:2;text-align:left;font-weight:600}.stack td.c{grid-column:1/3;color:var(--mute)}.stack td.note{grid-column:1/3}.stack td.note:empty{display:none}
+}
+</style>
+<section class="sec">
+  <div class="wrap">
+    <h2>Alle Ausgaben</h2>
+    <div class="filters" style="margin-top:18px">
+      <label>Kategorie<select id="fcat"></select></label>
+      <label>Monat<select id="fmon"></select></label>
+      <label>Anbieter<select id="fven"></select></label>
+      <label>Anmerkung enthält<input id="fnote" type="search" placeholder="z. B. receipt" autocomplete="off"></label>
+      <div class="pair wide"><label>Datum von<input id="fd1" type="date"></label><label>Datum bis<input id="fd2" type="date"></label></div>
+      <div class="pair wide"><label>Betrag ab<input id="fa1" type="text" inputmode="decimal" placeholder="z. B. 50" autocomplete="off"></label><label>Betrag bis<input id="fa2" type="text" inputmode="decimal" placeholder="z. B. 500" autocomplete="off"></label></div>
+    </div>
+    <div class="fbar"><button id="fflag" aria-pressed="false">Nur Einträge mit Hinweis</button><button id="freset" class="hide">Alle Filter zurücksetzen</button><span class="bad" id="fwarn"></span><div class="sum" id="tsum"></div></div>
+    <div class="tscroll"><table class="stack" id="tbl"></table></div>
+    <details class="rej hide" id="rejwrap"><summary id="rejhead"></summary><ul id="rej"></ul></details>
+  </div>
+</section>
+</main>
+
+<style>
+.foot{padding:30px 0 50px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+.drop{position:fixed;inset:0;background:rgba(255,255,255,.92);display:grid;place-items:center;font-size:22px;font-weight:600;border:3px dashed var(--ink);z-index:9}
+.fatal{margin:40px auto;max-width:640px;padding:20px;border:2px solid var(--acc);border-radius:12px}
+</style>
+<footer class="foot"><div class="wrap" id="foot"></div></footer>
+<div class="drop hide" id="drop">CSV-Datei hier loslassen</div>
+
+<script type="application/json" id="src">[{"name": "beispieldaten.csv", "text": "Date,Vendor,Category,Amount,Notes\n2026-01-03,Nordlicht Coworking,Office Rent,1850.00,Monatsmiete\n2026-01-05,Konferio,Software,89.00,Abo\n2026-01-09,CityCab,Travel,14.85,\n2026-01-09,Reichweite Ads,Marketing,315.30,Kampagne\n2026-01-10,CityCab,Travel,39.04,\n2026-01-12,Notizwerk,Software,24.00,Abo\n2026-01-12,Papierhaus,Office Supplies,66.33,\n2026-01-14,CityCab,Travel,22.33,\n2026-01-18,Postfluss,Software,39.00,Abo\n2026-02-03,Nordlicht Coworking,Office Rent,1850.00,Monatsmiete\n2026-02-05,Konferio,Software,89.00,Abo\n2026-02-06,CityCab,Travel,17.19,\n2026-02-09,Reichweite Ads,Marketing,265.80,Kampagne\n2026-02-12,Notizwerk,Software,24.00,Abo\n2026-02-15,Hotel Seeblick,Travel,301.29,Kundentermin\n2026-02-16,Bistro Am Eck,Meals & Entertainment,113.02,Teamessen\n2026-02-18,Postfluss,Software,39.00,Abo\n2026-03-03,Nordlicht Coworking,Office Rent,1850.00,Monatsmiete\n2026-03-05,Konferio,Software,89.00,Abo\n2026-03-06,CityCab,Travel,39.80,\n2026-03-09,Reichweite Ads,Marketing,331.46,Kampagne\n2026-03-12,Notizwerk,Software,24.00,Abo\n2026-03-13,Hotel Seeblick,Travel,347.55,Kundentermin\n2026-03-14,Papierhaus,Office Supplies,62.40,\n2026-03-14,Papierhaus,Office Supplies,62.40,\n2026-03-18,Postfluss,Software,39.00,Abo\n2026-03-18,Skyline Air,Travel,260.02,Messe\n2026-03-20,CityCab,Travel,34.04,\n2026-03-20,Papierhaus,Office Supplies,32.15,\n2026-03-23,CityCab,Travel,28.26,\n2026-04-03,Nordlicht Coworking,Office Rent,1850.00,Monatsmiete\n2026-04-05,Konferio,Software,89.00,Abo\n2026-04-09,CityCab,Travel,26.21,\n2026-04-09,Reichweite Ads,Marketing,309.21,Kampagne\n2026-04-12,Notizwerk,Software,24.00,Abo\n2026-04-16,CityCab,Travel,,Beleg fehlt\n2026-04-17,CityCab,Travel,34.53,\n2026-04-22,Bistro Am Eck,Meals & Entertainment,52.49,Teamessen\n2026-04-24,Papierhaus,Office Supplies,62.54,\n2026-05-03,Nordlicht Coworking,Office Rent,1850.00,Monatsmiete\n2026-05-05,Konferio,Software,89.00,Abo\n2026-05-09,Reichweite Ads,Marketing,411.84,Kampagne\n2026-05-10,Hotel Seeblick,Travel,191.00,Kundentermin\n2026-05-12,Notizwerk,Software,24.00,Abo\n2026-05-17,CityCab,Travel,33.63,\n2026-05-18,Postfluss,Software,39.00,Abo\n2026-05-19,Bistro Am Eck,Meals & Entertainment,138.60,Teamessen\n2026-05-26,CityCab,Travel,35.03,\n2026-06-03,Nordlicht Coworking,Office Rent,1850.00,Monatsmiete\n2026-06-05,Konferio,Software,89.00,Abo\n2026-06-09,CityCab,Travel,26.92,\n2026-06-09,Reichweite Ads,Marketing,1175.66,Kampagne\n2026-06-12,Notizwerk,Software,24.00,Abo\n2026-06-18,Papierhaus,Office Supplies,74.13,\n2026-06-18,Postfluss,Software,39.00,Abo\n2026-06-19,Skyline Air,Travel,239.28,Messe\n2026-06-20,Hotel Seeblick,Travel,214.00,\n2026-06-20,Hotel Seeblick,Travel,241.00,\n2026-06-22,Hotel Seeblick,Travel,332.56,Kundentermin\n", "sample": true}]</script>
+<script>
+{
+const PRISTINE='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+const KNOWN=['Software','Office Rent','Meals & Entertainment','Travel','Office Supplies','Marketing'];
+const SYN={'software':'Software','saas':'Software','subscription':'Software','subscriptions':'Software','software subscriptions':'Software','apps':'Software','lizenzen':'Software',
+ 'office rent':'Office Rent','rent':'Office Rent','miete':'Office Rent','büromiete':'Office Rent','coworking':'Office Rent',
+ 'meals and entertainment':'Meals & Entertainment','meals':'Meals & Entertainment','entertainment':'Meals & Entertainment','dining':'Meals & Entertainment','bewirtung':'Meals & Entertainment',
+ 'travel':'Travel','reise':'Travel','reisen':'Travel','reisekosten':'Travel','transport':'Travel','transportation':'Travel',
+ 'office supplies':'Office Supplies','supplies':'Office Supplies','büromaterial':'Office Supplies','bueromaterial':'Office Supplies',
+ 'marketing':'Marketing','ads':'Marketing','advertising':'Marketing','werbung':'Marketing'};
+const MON={jan:1,january:1,januar:1,'jän':1,feb:2,february:2,februar:2,mar:3,march:3,'mär':3,'märz':3,maerz:3,apr:4,april:4,may:5,mai:5,jun:6,june:6,juni:6,jul:7,july:7,juli:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,okt:10,oktober:10,nov:11,november:11,dec:12,december:12,dez:12,dezember:12};
+const STOP=new Set(['inc','llc','ltd','gmbh','ag','corp','co','hotels','hotel','premium','pro','the']);
+const MONTHS=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const COLS={date:['date','datum','buchungsdatum','transaction date'],vendor:['vendor','anbieter','händler','haendler','payee','merchant','empfänger'],category:['category','kategorie'],amount:['amount','betrag','summe'],notes:['notes','note','anmerkungen','anmerkung','notiz','notizen','memo']};
+const NAMES={date:'Datum',vendor:'Anbieter',category:'Kategorie',amount:'Betrag'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const pad=n=>String(n).padStart(2,'0');
+const today=(()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())})();
+const THIS_YEAR=+today.slice(0,4);
+
+/* ---------- Datei lesen ---------- */
+function decode(buf){
+  const u=new Uint8Array(buf);
+  if(u[0]===0x50&&u[1]===0x4B)throw new Error('Das ist eine Excel- oder ZIP-Datei, keine CSV.\nIn Excel: Datei → Speichern unter → Format „CSV (Trennzeichen-getrennt)“ wählen und diese Datei hier hineinziehen.');
+  if(u[0]===0xFF&&u[1]===0xFE)return new TextDecoder('utf-16le').decode(buf);
+  if(u[0]===0xFE&&u[1]===0xFF)return new TextDecoder('utf-16be').decode(buf);
+  let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){t=new TextDecoder('windows-1252').decode(buf)}
+  if(/\u0000/.test(t.slice(0,2000)))throw new Error('Die Datei enthält keine lesbare Tabelle. Bitte eine CSV-Datei wählen.');
+  return t;
+}
+function parseCSV(text){
+  text=text.replace(/^﻿/,'');let delim=null,start=0,line=1;
+  const sep=text.match(/^sep=(.)\r?\n/i);if(sep){delim=sep[1];start=sep[0].length;line=2}
+  if(!delim){const fl=text.slice(start).split(/\r?\n/).find(l=>l.trim())||'';const n=c=>fl.split(c).length-1;delim=[',',';','\t'].sort((a,b)=>n(b)-n(a))[0]}
+  const out=[];let row=[],f='',q=false,rowLine=line;
+  for(let i=start;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else{f+=c;if(c==='\n')line++}}
+    else if(c==='"'&&f.trim()==='')q=true;else if(c===delim){row.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);out.push({cells:row,line:rowLine});row=[];f='';line++;rowLine=line}
+    else f+=c}
+  if(f!==''||row.length){row.push(f);out.push({cells:row,line:rowLine})}
+  return out;
+}
+
+/* ---------- Datum ---------- */
+function numParts(s){const m=s.match(/^(\d{1,2})([\/.\-])(\d{1,2})\2(\d{2}|\d{4})$/);return m&&{a:+m[1],b:+m[3],y:m[4],shape:m[2]+m[4].length}}
+function learnShapes(list){
+  const sh={};
+  for(const s of list){const p=numParts(s.trim());if(!p)continue;const e=sh[p.shape]=sh[p.shape]||{dmy:0,mdy:0};
+    if(p.a>12&&p.b<=12)e.dmy++;else if(p.b>12&&p.a<=12)e.mdy++}
+  for(const k in sh){const e=sh[k];e.rule=e.dmy&&!e.mdy?'dmy':e.mdy&&!e.dmy?'mdy':(!e.dmy&&!e.mdy&&k[0]==='.')?'dmy':null;e.quiet=k[0]==='.'&&e.rule==='dmy'}
+  return sh;
+}
+function mk(y,m,d){y=String(y).length===2?2000+(+y):+y;const t=new Date(Date.UTC(y,m-1,d));
+  if(t.getUTCFullYear()!==y||t.getUTCMonth()!==m-1||t.getUTCDate()!==d)return null;return y+'-'+pad(m)+'-'+pad(d)}
+function checkYear(r,raw){if(r.iso){const y=+r.iso.slice(0,4);if(y<2000||y>THIS_YEAR+1)return{err:'Das Datum „'+raw+'“ hat ein unplausibles Jahr ('+y+').'}}return r}
+function parseDate(raw,sh){
+  const s=raw.trim().replace(/\s+/g,' ');if(!s)return{err:'Das Datum fehlt.'};
+  const bad={err:'Das Datum „'+raw+'“ gibt es nicht im Kalender.'};let m,iso;
+  if(m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[ T]\d{1,2}:\d{2}.*)?$/))return checkYear((iso=mk(m[1],+m[2],+m[3]))?{iso}:bad,raw);
+  if((m=s.match(/^([A-Za-zÄäÖöÜü]+)\.? (\d{1,2})\.?,? (\d{4})$/))&&MON[m[1].toLowerCase()])return checkYear((iso=mk(m[3],MON[m[1].toLowerCase()],+m[2]))?{iso}:bad,raw);
+  if((m=s.match(/^(\d{1,2})\.? ([A-Za-zÄäÖöÜü]+)\.?,? (\d{4})$/))&&MON[m[2].toLowerCase()])return checkYear((iso=mk(m[3],MON[m[2].toLowerCase()],+m[1]))?{iso}:bad,raw);
+  if(/^\d{5}$/.test(s)&&+s>36000&&+s<60000){const t=new Date(Date.UTC(1899,11,30)+(+s)*864e5);return checkYear({iso:t.getUTCFullYear()+'-'+pad(t.getUTCMonth()+1)+'-'+pad(t.getUTCDate()),excel:true},raw)}
+  const p=numParts(s);
+  if(!p)return{err:'Das Datum „'+raw+'“ ist in keinem bekannten Format.'};
+  if(p.a>12&&p.b>12)return{err:'„'+raw+'“ ist kein gültiges Datum (weder Tag/Monat noch Monat/Tag).'};
+  if(p.a>12)return checkYear((iso=mk(p.y,p.b,p.a))?{iso}:bad,raw);
+  if(p.b>12)return checkYear((iso=mk(p.y,p.a,p.b))?{iso}:bad,raw);
+  if(p.a===p.b)return checkYear((iso=mk(p.y,p.a,p.a))?{iso}:bad,raw);
+  const rule=sh[p.shape]&&sh[p.shape].rule;
+  if(!rule)return{err:'Das Datum „'+raw+'“ ist mehrdeutig: '+p.a+'. '+MONTHS[p.b-1]+' oder '+p.b+'. '+MONTHS[p.a-1]+'? Die übrigen Daten in dieser Schreibweise helfen nicht, das zu entscheiden.'};
+  iso=rule==='dmy'?mk(p.y,p.b,p.a):mk(p.y,p.a,p.b);
+  return checkYear(iso?(sh[p.shape].quiet?{iso}:{iso,inferred:rule}):bad,raw);
+}
+
+/* ---------- Betrag ---------- */
+function amountTail(raw){const s=raw.replace(/[^\d.,]/g,'');if(/\.\d{1,2}$/.test(s))return'.';if(/,\d{1,2}$/.test(s))return',';return null}
+function grouped(intPart,th){const g=intPart.split(th);return g[0].length>=1&&g[0].length<=3&&g.slice(1).every(x=>x.length===3)}
+function parseAmount(raw,conv){
+  let s=raw.trim();if(!s)return{empty:true};
+  let curr=null;if(/\$|usd/i.test(s))curr='USD';if(/€|eur/i.test(s))curr=curr?'MIXED':'EUR';
+  const nan={err:'Der Betrag „'+raw+'“ ist keine Zahl.',curr};
+  s=s.replace(/us\$|usd|eur|[$€\s ']/gi,'');let neg=false;
+  if(/^\(.*\)$/.test(s)){neg=true;s=s.slice(1,-1)}
+  if(s.startsWith('-')){neg=!neg;s=s.slice(1)}else if(s.endsWith('-')){neg=!neg;s=s.slice(0,-1)}
+  if(s.startsWith('+'))s=s.slice(1);
+  if(!/^[\d.,]+$/.test(s)||!/\d/.test(s))return nan;
+  const hc=s.includes(','),hd=s.includes('.');let v;
+  if(hc&&hd){const dec=s.lastIndexOf(',')>s.lastIndexOf('.')?',':'.',th=dec===','?'.':',';const[ip,fp,...rest]=s.split(dec);
+    if(rest.length||!/^\d{1,2}$/.test(fp)||!grouped(ip,th))return nan;v=+(ip.split(th).join('')+'.'+fp)}
+  else if(hc||hd){const sp=hc?',':'.',parts=s.split(sp);
+    if(parts.length>2){if(!grouped(s,sp))return nan;v=+parts.join('')}
+    else{const[ip,fp]=parts;
+      if(fp.length===1||fp.length===2)v=+((ip||'0')+'.'+fp);
+      else if(fp.length===3&&ip.length>=1&&ip.length<=3){if(conv&&conv!==sp)v=+(ip+fp);
+        else return{err:'Der Betrag „'+raw+'“ ist mehrdeutig: '+ip+sp+fp+' kann '+ip+' Tausend '+fp+' oder '+ip+' Komma '+fp+' bedeuten.',curr}}
+      else return nan}}
+  else v=+s;
+  if(!Number.isFinite(v))return nan;
+  return{v:neg?-v:v,curr};
+}
+
+/* ---------- Kategorie & Anbieter ---------- */
+const catKey=s=>s.toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9äöüß]+/g,' ').trim();
+function normCat(raw){const t=raw.trim();if(!t)return{cat:'',how:'empty'};const k=catKey(t),target=SYN[k];
+  if(target)return{cat:target,how:t===target?'exact':catKey(target)===k?'case':'syn'};return{cat:t,how:'unknown'}}
+const vKey=s=>{const w=s.toLowerCase().replace(/[^a-z0-9äöüß]+/g,' ').trim().split(' ').filter(x=>x&&!STOP.has(x));return w.join(' ')||s.toLowerCase().trim()};
+const SUMROW=/^(sub)?total\b|\btotal\b|^summe\b|\bgesamtsumme\b|^gesamt\b|^zwischensumme/i;
+
+/* ---------- eine Datei auswerten ---------- */
+function load(name,text){
+  const t=parseCSV(text);
+  if(!t.some(r=>r.cells.some(c=>c.trim())))throw new Error('„'+name+'“ ist leer.');
+  let hi=-1,idx={};
+  for(let i=0;i<Math.min(t.length,15)&&hi<0;i++){const h=t[i].cells.map(x=>x.trim().toLowerCase());const m={};
+    for(const k in COLS)m[k]=h.findIndex(x=>COLS[k].includes(x));
+    if(m.date>=0&&m.amount>=0&&m.vendor>=0&&m.category>=0){hi=i;idx=m}}
+  if(hi<0){const h=(t.find(r=>r.cells.some(c=>c.trim()))||{cells:[]}).cells.map(x=>x.trim());const m={};for(const k in COLS)m[k]=h.findIndex(x=>COLS[k].includes(x.toLowerCase()));
+    const miss=Object.keys(NAMES).filter(k=>m[k]<0).map(k=>NAMES[k]);
+    throw new Error('In „'+name+'“ wurde keine passende Überschriftszeile gefunden.\nEs fehlen die Spalten: '+miss.join(', ')+'.\nErste Zeile der Datei: '+h.join(', ').slice(0,160))}
+  const hlen=t[hi].cells.length,need=Math.max(idx.date,idx.vendor,idx.category,idx.amount);
+  const data=t.slice(hi+1),cell=(r,k)=>idx[k]>=0?(r.cells[idx[k]]||'').trim():'';
+  const shapes=learnShapes(data.map(r=>cell(r,'date')));
+  const tails={'.':0,',':0};for(const r of data){const x=amountTail(cell(r,'amount'));if(x)tails[x]++}
+  const conv=tails['.']>tails[',']?'.':tails[',']>tails['.']?',':null;
+  const lens={};for(const r of data)if(r.cells.some(c=>c.trim()))lens[r.cells.length]=(lens[r.cells.length]||0)+1;
+  const modal=+(Object.entries(lens).sort((a,b)=>b[1]-a[1])[0]||[hlen])[0];
+  const pre=[],rej=[];let blank=0;
+  for(const r of data){
+    const rawTxt=r.cells.map(c=>c.trim()).filter(Boolean).join(' · ');
+    const no=(reason)=>rej.push({line:r.line,file:name,raw:rawTxt,reason});
+    if(!r.cells.some(c=>c.trim())){blank++;continue}
+    if(r.cells.length>hlen&&(r.cells.slice(hlen).some(c=>c.trim())||r.cells.length>modal)){no('Die Zeile hat mehr Spalten als die Überschrift ('+r.cells.length+' statt '+hlen+'). Meist steckt ein Komma im Betrag ohne Anführungszeichen – die Werte wären verschoben.');continue}
+    if(r.cells.length<=need){no('Die Zeile ist unvollständig ('+r.cells.length+' von '+hlen+' Spalten).');continue}
+    const vendor=cell(r,'vendor'),catRaw=cell(r,'category'),notes=cell(r,'notes'),rawDate=cell(r,'date'),rawAmt=cell(r,'amount');
+    if((SUMROW.test(vendor)||SUMROW.test(catRaw))&&(!rawDate||!catRaw)){no('Das ist eine Summenzeile („'+(SUMROW.test(vendor)?vendor:catRaw)+'“), keine einzelne Ausgabe. Sie würde Beträge doppelt zählen.');continue}
+    const d=parseDate(rawDate,shapes);if(d.err){no(d.err+(rawDate?'':' Ohne Datum lässt sich die Zeile keinem Monat zuordnen.'));continue}
+    const a=parseAmount(rawAmt,conv);if(a.err){no(a.err);continue}
+    if(a.curr==='MIXED'){no('Im Betrag „'+rawAmt+'“ stehen zwei Währungen.');continue}
+    const c=normCat(catRaw);
+    pre.push({line:r.line,file:name,raw:rawTxt,date:d.iso,inferred:d.inferred||null,excel:!!d.excel,rawDate,month:d.iso.slice(0,7),
+      vendorRaw:vendor||'(ohne Anbieter)',vkey:vKey(vendor||'(ohne Anbieter)'),catRaw,cat:c.cat,catHow:c.how,
+      amount:a.empty?null:a.v,curr:a.curr||null,rawAmt,notes});
+  }
+  const cc={USD:0,EUR:0};for(const r of pre)if(r.curr)cc[r.curr]++;
+  const fileCur=cc.USD>cc.EUR?'USD':cc.EUR>cc.USD?'EUR':(cc.USD?'MIXED':null);
+  const ok=[];
+  for(const r of pre){
+    if(fileCur&&fileCur!=='MIXED'&&r.curr&&r.curr!==fileCur){rej.push({line:r.line,file:name,raw:r.raw,reason:'Der Betrag ist in '+r.curr+', die übrigen Beträge der Datei in '+fileCur+'. Er wird nicht umgerechnet und darum nicht gezählt.'});continue}
+    if(fileCur==='MIXED'&&r.curr){rej.push({line:r.line,file:name,raw:r.raw,reason:'Die Datei enthält gleich viele Beträge in USD und EUR – ohne Umrechnung lässt sich nicht sicher summieren.'});continue}
+    ok.push(r)}
+  return{ok,rej,blank,total:data.length,fileCur:fileCur==='MIXED'?null:fileCur,curN:cc.USD+cc.EUR,amtN:pre.filter(r=>r.amount!==null).length};
+}
+
+/* ---------- über alle Dateien vereinheitlichen ---------- */
+function finalize(){
+  const spell={},vcat={};
+  for(const r of rows){(spell[r.vkey]=spell[r.vkey]||{})[r.vendorRaw]=(spell[r.vkey][r.vendorRaw]||0)+1;
+    if(['exact','case','syn'].includes(r.catHow))(vcat[r.vkey]=vcat[r.vkey]||new Set()).add(r.cat)}
+  const tc=w=>w.toLowerCase().replace(/(^|[\s\-])(\S)/g,(m,a,b)=>a+b.toUpperCase());
+  const disp={};for(const k in spell){const e=Object.entries(spell[k]).sort((a,b)=>b[1]-a[1]);const mixed=e.find(([x])=>/[a-z]/.test(x)&&/[A-Z]/.test(x));disp[k]=mixed?mixed[0]:tc(e[0][0])}
+  for(const r of rows){r.vendor=disp[r.vkey];
+    if(r.catHow==='empty'||r.catHow==='filled'||r.catHow==='nocat'){const s=vcat[r.vkey];
+      if(s&&s.size===1){r.cat=[...s][0];r.catHow='filled'}else{r.cat='(ohne Kategorie)';r.catHow='nocat';r.catHint=s&&s.size>1?[...s].join(' oder '):''}}}
+  return{spell,disp};
+}
+
+
+let rows=[],rejected=[],files=[],cur='$';
+let sources=[];try{sources=JSON.parse(document.getElementById('src').textContent)}catch(e){sources=[]}
+let fflag=false;let changed=false,fcat='',fmon='',fven='',fnote='',fd1='',fd2='',fa1='',fa2='',sortMode='date';
+const numIn=v=>{v=v.trim().replace(/[$€\s]/g,'');if(!v)return null;if(/,\d{1,2}$/.test(v))v=v.replace(/\./g,'').replace(',','.');else v=v.replace(/,/g,'');const n=Number(v);return Number.isFinite(n)?n:NaN};
+const MS=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const nf=new Intl.NumberFormat('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const nf0=new Intl.NumberFormat('de-DE',{maximumFractionDigits:0});
+const money=v=>(v<0?'−':'')+nf.format(Math.abs(v))+' '+cur;
+const money0=v=>nf0.format(v)+' '+cur;
+const mLabel=k=>{const[y,m]=k.split('-');return MONTHS[+m-1]+' '+y};
+const mShortY=k=>{const[y,m]=k.split('-');return MS[+m-1]};
+const r2=v=>Math.round(v*100)/100;
+
+/* ---------- Daten aufbauen: neuere Datei ersetzt Monate älterer Dateien ---------- */
+function build(){
+  rows=[];rejected=[];files=[];
+  sources.forEach((s,si)=>{
+    const res=load(s.name,s.text);res.ok.forEach(r=>r.src=si);
+    const ms=new Set(res.ok.map(r=>r.month));
+    rows=rows.filter(r=>!ms.has(r.month)).concat(res.ok);
+    rejected=rejected.concat(res.rej);
+    files.push({name:s.name,months:[...ms].sort(),ok:res.ok.length,rej:res.rej.length,total:res.total});
+    if(res.fileCur)cur=res.fileCur==='USD'?'$':'€';
+  });
+  const used=new Set(rows.map(r=>r.src));files=files.filter((f,i)=>used.has(i));
+  finalize();
+}
+function monthsRange(){
+  const ks=[...new Set(rows.map(r=>r.month))].sort();if(!ks.length)return[];
+  const out=[];let[y,m]=ks[0].split('-').map(Number);const[ey,em]=ks[ks.length-1].split('-').map(Number);
+  while(y<ey||(y===ey&&m<=em)){out.push(y+'-'+pad(m));m++;if(m>12){m=1;y++}}
+  return out;
+}
+
+/* ---------- Kennzahlen ---------- */
+function analyse(){
+  const M=monthsRange(),val=r=>r.amount===null?0:r.amount;
+  const tot={};M.forEach(k=>tot[k]=0);const cm={};
+  for(const r of rows){tot[r.month]+=val(r);((cm[r.cat]=cm[r.cat]||{})[r.month]=(cm[r.cat][r.month]||0)+val(r))}
+  const cats=Object.keys(cm).map(c=>({name:c,series:M.map(k=>r2(cm[c][k]||0))}));
+  cats.forEach(c=>{c.total=r2(c.series.reduce((a,b)=>a+b,0))});
+  cats.sort((a,b)=>b.total-a.total);
+  const series=M.map(k=>r2(tot[k]));
+  const n=M.length,last=n-1,base=M.slice(Math.max(0,last-3),last);
+  const grand=r2(series.reduce((a,b)=>a+b,0));
+  const lastV=series[last],prevV=n>1?series[last-1]:null;
+  for(const c of cats){const cv=c.series[last],bs=c.series.slice(Math.max(0,last-3),last);
+    c.cur=cv;c.base=bs.length?r2(bs.reduce((a,b)=>a+b,0)/bs.length):null;
+    c.diff=c.base===null?0:r2(cv-c.base);c.pct=c.base?c.diff/c.base:(cv>0&&c.base===0?Infinity:0);
+    c.warn=c.base!==null&&c.diff>=200&&(c.base===0||c.pct>=0.5)}
+  const grow=cats.filter(c=>c.diff>0).sort((a,b)=>b.diff-a.diff)[0]||null;
+  // ---------- Datenqualität ----------
+  const byDV={};for(const r of rows){r.susp=null;r.isDup=false;r.isMaybe=false;const k=r.date+'|'+r.vkey;(byDV[k]=byDV[k]||[]).push(r)}
+  const dupG=[],maybeG=[];
+  for(const k in byDV){const a=byDV[k].filter(r=>r.amount!==null);if(a.length<2)continue;
+    const by={};a.forEach(r=>{const ak=r.amount.toFixed(2);(by[ak]=by[ak]||[]).push(r)});const keys=Object.keys(by);
+    for(const ak of keys)if(by[ak].length>1){dupG.push(by[ak]);by[ak].forEach((r,ix)=>{r.isDup=true;if(ix)r.susp='dup'})}
+    if(keys.length>1){maybeG.push(a);const mn=Math.min(...a.map(r=>r.amount));let kept=false;
+      a.forEach(r=>{r.isMaybe=true;if(r.susp)return;if(r.amount===mn&&!kept)kept=true;else r.susp='maybe'})}}
+  const cons=r=>r.susp||r.amount===null?0:r.amount;
+  const totC={};M.forEach(k=>totC[k]=0);const cmC={};
+  for(const r of rows){totC[r.month]+=cons(r);((cmC[r.cat]=cmC[r.cat]||{})[r.month]=(cmC[r.cat][r.month]||0)+cons(r))}
+  const seriesC=M.map(k=>r2(totC[k]));
+  for(const c of cats){c.seriesC=M.map(k=>r2((cmC[c.name]||{})[k]||0));c.susp=r2(rows.filter(r=>r.cat===c.name&&r.susp).reduce((t,r)=>t+r.amount,0));
+    const cv=c.seriesC[last],bs=c.seriesC.slice(Math.max(0,last-3),last);c.curC=cv;c.baseC=bs.length?r2(bs.reduce((a,b)=>a+b,0)/bs.length):null;
+    c.diffC=c.baseC===null?0:r2(cv-c.baseC);c.pctC=c.baseC?c.diffC/c.baseC:(cv>0&&c.baseC===0?Infinity:0);
+    c.warnC=c.baseC!==null&&c.diffC>=200&&(c.baseC===0||c.pctC>=0.5);
+    c.affected=c.series.some((v,ix)=>Math.abs(v-c.seriesC[ix])>0.004&&ix>=Math.max(0,last-3))}
+  const suspSum=r2(rows.filter(r=>r.susp).reduce((t,r)=>t+r.amount,0));
+  const miss=rows.filter(r=>r.amount===null);
+  const cnt={};M.forEach(k=>cnt[k]=0);rows.forEach(r=>cnt[r.month]++);
+  const nz=M.map(k=>cnt[k]).filter(Boolean).sort((a,b)=>a-b),med=nz.length?nz[Math.floor(nz.length/2)]:0;
+  const vm={};rows.forEach(r=>(vm[r.vkey]=vm[r.vkey]||new Set()).add(r.month));
+  const issues={};M.forEach(k=>issues[k]=[]);
+  const fd=d=>d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4);
+  miss.forEach(r=>issues[r.month].push('Betrag fehlt: '+r.vendor+' ('+fd(r.date)+')'));
+  dupG.forEach(a=>issues[a[0].month].push('doppelt?: '+a[0].vendor+' '+a.length+'× '+money(a[0].amount)));
+  maybeG.filter(a=>!dupG.some(d=>d[0]===a[0]&&d.length===a.length)).forEach(a=>issues[a[0].month].push('evtl. doppelt: '+a[0].vendor+' am '+fd(a[0].date)));
+  const monthNotes=[];
+  M.forEach(k=>{
+    if(cnt[k]===0){issues[k].push('keine Einträge');monthNotes.push('Für '+mLabel(k)+' gibt es keine Einträge – Lücke in den Daten.');return}
+    if(M.length>=3&&cnt[k]<0.6*med){issues[k].push('auffällig wenige Einträge');monthNotes.push(mLabel(k)+' hat nur '+cnt[k]+' Einträge (sonst etwa '+med+') – möglicherweise unvollständig.')}
+    if(k===today.slice(0,7)){issues[k].push('Monat läuft noch');monthNotes.push(mLabel(k)+' läuft noch – die Zahlen dieses Monats sind unvollständig.')}
+    if(M.length>=4){const gone=Object.keys(vm).filter(v=>vm[v].size===M.length-1&&!vm[v].has(k)).map(v=>rows.find(r=>r.vkey===v).vendor);
+      if(gone.length){issues[k].push(gone.join(', ')+' fehlt (sonst jeden Monat gebucht)');monthNotes.push(gone.join(', ')+(gone.length>1?' (sonst jeden Monat gebucht) fehlen':' (sonst jeden Monat gebucht) fehlt')+' im '+mLabel(k)+' – möglicherweise unvollständig.')}}
+  });
+  for(const r of rows){r.tags=[];if(r.isDup)r.tags.push('doppelt?');else if(r.isMaybe)r.tags.push('evtl. doppelt');
+    if(r.amount===null)r.tags.push('Betrag fehlt');if(r.amount!==null&&r.amount<0)r.tags.push('Gutschrift');
+    if(r.catHow==='filled')r.tags.push('Kategorie ergänzt');if(r.catHow==='nocat')r.tags.push('Kategorie fehlt');if(r.catHow==='unknown')r.tags.push('Kategorie unbekannt');
+    if(r.inferred)r.tags.push('Datum erschlossen')}
+  const Q={dupG,maybeG,suspSum,miss,issues,monthNotes,seriesC,filled:rows.filter(r=>r.catHow==='filled').length,inferred:rows.filter(r=>r.inferred).length};
+  return{M,series,cats,grand,lastV,prevV,grow,baseN:base.length,Q};
+
+}
+
+/* ---------- Anzeige ---------- */
+let A=null;
+function render(){
+  try{build();if(!rows.length)throw new Error(rejected.length?'Keine Zeile ließ sich sicher auswerten.':'Die Datei enthält keine Ausgaben.');A=analyse();draw()}
+  catch(e){console.error(e);document.getElementById('main').innerHTML='<div class="wrap"><div class="fatal"><b>Das Dashboard kann diese Daten nicht anzeigen.</b><p>'+esc(e.message||e)+'</p><p class="mute">Damit keine falschen Zahlen erscheinen, wird nichts angezeigt. Lade eine andere CSV-Datei über „Neue CSV-Datei laden“.</p></div></div>'}
+}
+function draw(){
+  const{M,series,cats,grand,lastV,prevV,grow,baseN,Q}=A,L=M[M.length-1],P=M[M.length-2],mN=k=>MONTHS[+k.split('-')[1]-1];
+  const span=M.length>1?mLabel(M[0])+' – '+mLabel(L):mLabel(L);
+  $('srcline').textContent=span+' · Quelle: '+files.map(f=>f.name).join(', ');
+  const lastDay=rows.map(r=>r.date).sort().pop();
+  const ld=lastDay.split('-').map(Number),td=today.split('-').map(Number);
+  const age=(td[0]*12+td[1])-(ld[0]*12+ld[1])-(td[2]<ld[2]?1:0);
+  const isSample=sources.length&&sources.every(x=>x.sample);
+  $('asof').textContent=(isSample?'Beispieldaten (frei erfunden, keine echten Zahlen) · ':'')+'Daten bis '+mLabel(L)+' · letzte Buchung am '+lastDay.slice(8,10)+'.'+lastDay.slice(5,7)+'.'+lastDay.slice(0,4)+(age>=1&&!isSample?' · seitdem '+(age===1?'über 1 Monat':'über '+age+' Monate')+' ohne neue Daten':'');
+  $('asof').classList.toggle('stale',age>=2||isSample);
+  const big=cats[0],warn=cats.filter(c=>c.warn);
+  $('headline').textContent='Das meiste Geld fließt in '+big.name+(warn.length?' – '+warn.map(c=>c.name).join(' und ')+(warn.length>1?' wachsen':' wächst')+' ungewöhnlich schnell'+(warn.some(c=>!c.warnC)?' (unsicher – siehe Hinweise).':'.'):' – keine Kategorie wächst ungewöhnlich schnell.');
+  const d=prevV===null?null:r2(lastV-prevV),dp=prevV?Math.round(d/prevV*100):null;
+  const gTxt=grow?(grow.base===0?'neu':'+'+Math.round(grow.pct*100)+' %'):'–';
+  const dC=prevV===null?null:r2(Q.seriesC[M.length-1]-Q.seriesC[M.length-2]);
+  const nGesamt=[Q.suspSum?'enthält bis zu '+money0(Q.suspSum)+' mögliche Doppelbuchungen':'',Q.miss.length?Q.miss.length+(Q.miss.length===1?' Eintrag':' Einträge')+' ohne Betrag (als 0 gezählt)':''].filter(Boolean).join(' · ');
+  const nChange=d!==null&&Math.abs(dC-d)>0.004?'ohne mögliche Doppelbuchungen: '+(dC>0?'+':dC<0?'\u2212':'')+money0(Math.abs(dC))+(Q.seriesC[M.length-2]?' ('+(dC>=0?'+':'\u2212')+Math.abs(Math.round(dC/Q.seriesC[M.length-2]*100))+'\u00a0%)':''):'';
+  const nGrow=grow&&Math.abs(grow.curC-grow.cur)+Math.abs((grow.baseC||0)-(grow.base||0))>0.004?'ohne mögliche Doppelbuchungen: '+(grow.baseC===0?'neu':(grow.diffC>=0?'+':'\u2212')+Math.abs(Math.round(grow.pctC*100))+'\u00a0%')+(grow.warn?(grow.warnC?' – weiterhin auffällig':' – dann nicht mehr auffällig'):''):'';
+  $('kpis').innerHTML=
+    kpi('Gesamtausgaben',money(grand),span+' · Ø '+money0(grand/M.length)+' pro Monat',false,nGesamt)+
+    kpiChange(d,d===null?'Nur ein Monat in der Datei':MONTHS[+L.split('-')[1]-1]+' '+money0(lastV)+' statt '+money0(prevV)+(dp!==null?' ('+(dp>0?'+':dp<0?'\u2212':'')+Math.abs(dp)+'\u00a0%)':''),nChange)+
+    kpi('Stärkstes Wachstum',grow?grow.name:'Keine',grow?gTxt+' ggü. '+(baseN===1?'Vormonat':baseN+'-Monats-Schnitt')+' · '+money0(grow.cur)+' statt Ø '+money0(grow.base):'Keine Kategorie ist gestiegen',grow&&grow.warn,nGrow);
+  drawTrend();
+  const fd=x=>x.slice(8,10)+'.'+x.slice(5,7)+'.'+x.slice(0,4),items=[];
+  const warnAff=cats.filter(c=>c.warn&&c.affected);
+  const win=M.slice(Math.max(0,M.length-4));
+  warnAff.forEach(c=>{const sr=rows.filter(r=>r.cat===c.name&&r.susp&&win.includes(r.month));
+    items.push(c.name+': '+(sr.length===1?'eine mögliche Doppelbuchung':sr.length+' mögliche Doppelbuchungen')+' ('+sr.map(r=>r.vendor+', '+fd(r.date)+', '+money(r.amount)).join('; ')+'). Ohne '+(sr.length===1?'sie':'diese')+': '+(c.baseC===0?'neu':(c.diffC>=0?'+':'\u2212')+Math.abs(Math.round(c.pctC*100))+'\u00a0%')+' statt '+(c.base===0?'neu':'+'+Math.round(c.pct*100)+'\u00a0%')+' – '+(c.warnC?'weiterhin ungewöhnlich stark gestiegen.':'dann nicht mehr auffällig.'))});
+  if(nChange)items.push('Veränderung zum Vormonat '+nChange.replace('ohne mögliche Doppelbuchungen: ','ohne mögliche Doppelbuchungen: ')+' statt '+(d>0?'+':d<0?'\u2212':'')+money0(Math.abs(d))+(dp!==null?' ('+(dp>0?'+':dp<0?'\u2212':'')+Math.abs(dp)+'\u00a0%)':'')+'.');
+  if(Q.dupG.length||Q.maybeG.length){const join=l=>l.length>1?l.slice(0,-1).join(', ')+' und '+l[l.length-1]:l[0];
+    const groups=Q.dupG.filter(g=>!Q.maybeG.some(m=>g.every(r=>m.includes(r)))).map(a=>[a[0].date,a[0].vendor+', '+fd(a[0].date)+': '+a.length+' × '+money(a[0].amount)+' (gleicher Betrag)'])
+      .concat(Q.maybeG.map(a=>[a[0].date,a[0].vendor+', '+fd(a[0].date)+': '+join(a.slice().sort((x,y)=>y.amount-x.amount).map(r=>money(r.amount)))+' (gleicher Tag)'])).sort((x,y)=>x[0].localeCompare(y[0])).map(x=>x[1]);
+    items.push('<b>Mögliche Doppelbuchungen:</b> bis zu '+esc(money(Q.suspSum))+' ('+(Math.round(Q.suspSum/grand*1000)/10).toString().replace('.',',')+'\u00a0% der Gesamtausgaben) – alle mitgezählt.<ul>'+groups.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>')}
+  Q.miss.forEach(r=>items.push('Ohne Betrag: '+r.vendor+' am '+fd(r.date)+' – als 0 gezählt, '+mLabel(r.month)+' ist dadurch eher zu niedrig.'));
+  Q.monthNotes.forEach(x=>items.push(x));
+  if(age>=2&&!isSample)items.push('Die Daten sind über '+age+' Monate alt – Ausgaben nach '+mLabel(L)+' sind nicht enthalten.');
+  if(rejected.length)items.push(rejected.length+(rejected.length===1?' Zeile der Datei wurde':' Zeilen der Datei wurden')+' nicht gezählt – Gründe unter der Tabelle.');
+  if(Q.filled||Q.inferred)items.push([Q.filled?Q.filled+' fehlende Kategorien ergänzt':'',Q.inferred?Q.inferred+' mehrdeutige Daten erschlossen':''].filter(Boolean).join(' und ')+' – in der Tabelle markiert.');
+  const shaky=cats.some(c=>c.warn&&!c.warnC)||(nChange&&Math.sign(dC)!==Math.sign(d));
+  const nFlag=rows.filter(r=>r.tags.length).length;
+  $('quality').innerHTML='<h3>Wie belastbar sind diese Zahlen?</h3><p class="verdict2">'+(items.length?(shaky?'Vorsicht: Eine Kernaussage hängt an fraglichen Einträgen. Bitte die Hinweise prüfen.':'Die Kernaussagen halten auch ohne die fraglichen Einträge – einzelne Zahlen sind aber ungenau:'):'Keine Auffälligkeiten gefunden: keine fehlenden Beträge, keine möglichen Doppelbuchungen, keine lückenhaften Monate.')+'</p>'+
+    (items.length?'<ul>'+items.map(x=>'<li>'+(x.includes('<ul>')?x:esc(x))+'</li>').join('')+'</ul>':'')+(nFlag?'<button id="showflag">'+nFlag+' betroffene Einträge in der Tabelle zeigen</button>':'');
+  if(nFlag)$('showflag').onclick=()=>{fflag=true;$('fflag').setAttribute('aria-pressed','true');drawTable();$('tbl').scrollIntoView({behavior:'smooth',block:'start'})};
+  $('barlead').textContent='Summe je Kategorie, '+span+'. Rot markiert ist, was im letzten Monat um mindestens 50 % und 200 '+cur+' über dem '+(baseN===1?'Vormonat':baseN+'-Monats-Schnitt')+' liegt.';
+  const mx=Math.max(1,...cats.map(c=>c.total));
+  $('bars').innerHTML=cats.map(c=>'<div class="brow'+(c.warn?' warn':'')+'"><div class="name">'+esc(c.name)+'</div><div class="track"><div class="bar" style="width:calc('+(Math.max(0,c.total)/mx*100).toFixed(2)+'% - '+(Math.max(0,c.total)/mx*90).toFixed(0)+'px)"></div><span class="v num">'+esc(money0(c.total))+'</span></div>'+(c.warn?'<div class="note">↑ '+esc(c.base===0?'neu im '+MONTHS[+L.split('-')[1]-1]:'+'+Math.round(c.pct*100)+' % ggü. '+(baseN===1?'Vormonat':baseN+'-Monats-Schnitt'))+' · '+esc(money0(c.cur))+' im '+esc(MONTHS[+L.split('-')[1]-1])+'</div>':'')+(c.susp?'<div class="note2">darin bis zu '+esc(money0(c.susp))+' mögliche Doppelbuchungen</div>':'')+'</div>').join('');
+  const cOpts=['<option value="">Alle Kategorien</option>'].concat(cats.map(c=>'<option value="'+esc(c.name)+'">'+esc(c.name)+'</option>'));
+  $('fcat').innerHTML=cOpts.join('');if(!cats.some(c=>c.name===fcat))fcat='';$('fcat').value=fcat;
+  $('fmon').innerHTML=['<option value="">Alle Monate</option>'].concat(M.slice().reverse().map(k=>'<option value="'+k+'">'+esc(mLabel(k))+'</option>')).join('');if(!M.includes(fmon))fmon='';$('fmon').value=fmon;
+  const vens=[...new Set(rows.map(r=>r.vendor))].sort((a,b)=>a.localeCompare(b,'de'));
+  $('fven').innerHTML=['<option value="">Alle Anbieter</option>'].concat(vens.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>')).join('');if(!vens.includes(fven))fven='';$('fven').value=fven;
+  const ds=rows.map(r=>r.date).sort();['fd1','fd2'].forEach(id=>{$(id).min=ds[0];$(id).max=ds[ds.length-1]});
+  drawTable();
+  $('rejwrap').classList.toggle('hide',!rejected.length);
+  $('rejhead').textContent=rejected.length+(rejected.length===1?' Zeile wurde':' Zeilen wurden')+' nicht gezählt – Gründe anzeigen';
+  $('rej').innerHTML=rejected.map(r=>'<li>'+esc((files.length>1?r.file+', ':'')+'Zeile '+r.line+': '+r.reason)+'</li>').join('');
+  const nMiss=rows.filter(r=>r.amount===null).length;
+  $('foot').innerHTML='Berechnet aus '+rows.length+' Einträgen'+(nMiss?' ('+nMiss+' ohne Betrag, mit 0 gezählt)':'')+(rejected.length?', '+rejected.length+' Zeile(n) nicht gezählt':'')+'. „Stärkstes Wachstum“ vergleicht den letzten Monat ('+esc(mLabel(L))+') mit dem Durchschnitt der '+(baseN===1?'Vormonats':baseN+' Monate davor')+'. Diese Seite sendet keine Daten: Eine geladene CSV-Datei wird nur in deinem Browser ausgewertet.';
+}
+function kpiChange(d,sub,note){
+  const st=d===null||d===0?'same':d>0?'bad':'ok';
+  const val=d===null?'–':(d>0?'+':d<0?'\u2212':'')+money(Math.abs(d));
+  const badge=st==='bad'?'▲ Schlecht – mehr ausgegeben':st==='ok'?'▼ Gut – weniger ausgegeben':(d===null?'Kein Vergleich möglich':'= Unverändert');
+  return'<div class="kpi'+(st==='bad'?' warn':st==='ok'?' good':'')+'"><div class="lab">Veränderung zum Vormonat</div><div class="val num'+(st==='bad'?' acc':st==='ok'?' good':'')+'">'+esc(val)+'</div><div class="sub">'+esc(sub)+'</div><div class="verdict '+st+'">'+esc(badge)+'</div>'+(note?'<div class="qn">'+esc(note)+'</div>':'')+'</div>'}
+function kpi(l,v,s,w,note){return'<div class="kpi'+(w?' warn':'')+'"><div class="lab">'+esc(l)+'</div><div class="val num'+(w?' acc':'')+'">'+esc(v)+'</div><div class="sub">'+esc(s)+'</div>'+(note?'<div class="qn">'+esc(note)+'</div>':'')+'</div>'}
+
+function drawTrend(){
+  const{M,series,grow,cats}=A,svg=$('trend'),W=svg.clientWidth,H=svg.clientHeight,small=W<520;
+  if(!W)return;
+  const g=grow||null,gs=g?g.series:null,gw=g&&g.warn;
+  $('trendhead').textContent='Monatliche Ausgaben'+(g?' – gesamt und '+g.name:'');
+  const nI=M.filter(k=>A.Q.issues[k].length).length;
+  $('trendlead').textContent=(g?(gw?g.name+' ist die Kategorie mit dem stärksten Wachstum und liegt deutlich über ihrem üblichen Niveau.':g.name+' ist zuletzt am stärksten gestiegen, aber noch im üblichen Rahmen.'):'Gesamtausgaben je Monat.')+(nI?' Ein ○ unter dem Monat bedeutet: Datenhinweis – Details beim Darüberfahren oder Antippen.':'');
+  const padL=small?40:56,padR=small?78:128,padT=16,padB=46,iw=W-padL-padR,ih=H-padT-padB;
+  const top=Math.max(...series,...(gs||[0]),1),step=niceStep(top/3),ymax=step*Math.ceil(top/step);
+  const x=i=>padL+(M.length===1?iw/2:i*iw/(M.length-1)),y=v=>padT+ih-(Math.max(0,v)/ymax)*ih;
+  const nf1=new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});const fmtY=v=>v>=1000?nf1.format(v/1000)+(small?'\u00a0T':'\u00a0Tsd.'):nf0.format(v);
+  let s='';
+  for(let v=0;v<=ymax+0.01;v+=step){s+='<line x1="'+padL+'" x2="'+(W-padR+8)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="'+(v===0?'#c9ced5':'#eef0f3')+'"/><text x="'+(padL-8)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="12" fill="#646b75">'+fmtY(v)+'</text>'}
+  M.forEach((k,i)=>{if(small&&M.length>8&&i%2)return;s+='<text x="'+x(i)+'" y="'+(H-8)+'" text-anchor="middle" font-size="12" fill="#646b75">'+mShortY(k)+(k.endsWith('-01')&&i?' '+k.slice(2,4):'')+'</text>'+(A.Q.issues[k].length?'<circle cx="'+x(i)+'" cy="'+(H-28)+'" r="3.5" fill="#fff" stroke="#646b75" stroke-width="1.5"><title>Datenhinweis</title></circle>':'')});
+  const path=a=>a.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
+  const gc=gw?'#d6461f':'#14171c',tc='#8f97a1';
+  const base=y(0).toFixed(1),area=path(series)+' L'+x(M.length-1).toFixed(1)+' '+base+' L'+x(0).toFixed(1)+' '+base+' Z';
+  s+='<path d="'+area+'" fill="#eef0f3"/>';
+  s+='<path d="'+path(series)+'" fill="none" stroke="'+tc+'" stroke-width="1.5" stroke-linejoin="round"/>';
+  if(gs){s+='<path d="'+path(gs)+'" fill="none" stroke="'+gc+'" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>';
+    gs.forEach((v,i)=>{if(i<gs.length-1)s+='<circle cx="'+x(i).toFixed(1)+'" cy="'+y(v).toFixed(1)+'" r="4" fill="#fff" stroke="'+gc+'" stroke-width="2.5"/>'})}
+  const li=M.length-1;let ly1=y(series[li]),ly2=gs?y(gs[li]):0;
+  if(gs&&Math.abs(ly1-ly2)<34){if(ly1<=ly2)ly2=ly1+34;else ly1=ly2+34}
+  s+='<circle cx="'+x(li)+'" cy="'+y(series[li])+'" r="3" fill="'+tc+'"/>';
+  s+='<text x="'+(x(li)+12)+'" y="'+(ly1-2)+'" font-size="13" font-weight="500" fill="#646b75">Gesamt</text><text x="'+(x(li)+12)+'" y="'+(ly1+14)+'" font-size="13" fill="#646b75" class="num">'+esc(money0(series[li]))+'</text>';
+  if(gs){s+='<circle cx="'+x(li)+'" cy="'+y(gs[li])+'" r="6" fill="'+gc+'"/><text x="'+(x(li)+12)+'" y="'+(ly2-2)+'" font-size="14" font-weight="700" fill="'+gc+'">'+esc(small&&g.name.length>9?g.name.slice(0,8)+'…':g.name)+'</text><text x="'+(x(li)+12)+'" y="'+(ly2+15)+'" font-size="14" font-weight="600" fill="'+gc+'">'+esc(money0(gs[li]))+'</text>'}
+  s+='<line id="guide" x1="0" x2="0" y1="'+padT+'" y2="'+(padT+ih)+'" stroke="#c9ced5" visibility="hidden"/>';
+  const cw=M.length>1?iw/(M.length-1):iw;
+  M.forEach((k,i)=>{s+='<rect data-i="'+i+'" x="'+(x(i)-cw/2)+'" y="'+padT+'" width="'+cw+'" height="'+ih+'" fill="transparent"/>'});
+  svg.innerHTML=s;
+  const tip=$('tip'),guide=svg.querySelector('#guide');
+  svg.querySelectorAll('rect[data-i]').forEach(r=>{
+    const show=()=>{const i=+r.dataset.i;guide.setAttribute('x1',x(i));guide.setAttribute('x2',x(i));guide.setAttribute('visibility','visible');
+      tip.innerHTML='<b>'+esc(mLabel(M[i]))+'</b>Gesamt: <span class="num">'+esc(money(series[i]))+'</span>'+(gs?'<br><span style="color:'+(gw?'var(--acc)':'#646b75')+'">'+esc(g.name)+': <span class="num">'+esc(money(gs[i]))+'</span></span>':'')+(A.Q.issues[M[i]].length?'<div style="margin-top:6px;color:#646b75;font-size:13px;white-space:normal;max-width:260px">Hinweis: '+A.Q.issues[M[i]].map(esc).join(' · ')+'</div>':'');
+      tip.classList.remove('hide');const tx=Math.min(Math.max(x(i),90),W-90);tip.style.left=tx+'px';tip.style.top=(Math.min(y(series[i]),gs?y(gs[i]):1e9)-10)+'px'};
+    r.addEventListener('mouseenter',show);r.addEventListener('click',show);r.addEventListener('focus',show);
+    r.addEventListener('mouseleave',()=>{tip.classList.add('hide');guide.setAttribute('visibility','hidden')})});
+}
+function niceStep(raw){const p=Math.pow(10,Math.floor(Math.log10(raw||1))),f=raw/p;return(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p}
+
+function drawTable(){
+  const lo=numIn(fa1),hi=numIn(fa2),nq=fnote.trim().toLowerCase();
+  const warn=[];if(Number.isNaN(lo))warn.push('„Betrag ab“ ist keine Zahl');if(Number.isNaN(hi))warn.push('„Betrag bis“ ist keine Zahl');
+  if(lo!==null&&hi!==null&&!Number.isNaN(lo)&&!Number.isNaN(hi)&&lo>hi)warn.push('„Betrag ab“ ist größer als „Betrag bis“');
+  if(fd1&&fd2&&fd1>fd2)warn.push('„Datum von“ liegt nach „Datum bis“');
+  $('fwarn').textContent=warn.length?warn.join(' · ')+' – dieser Filter wird ignoriert.':'';
+  const useLo=lo!==null&&!Number.isNaN(lo)&&!(hi!==null&&!Number.isNaN(hi)&&lo>hi),useHi=hi!==null&&!Number.isNaN(hi)&&!(lo!==null&&!Number.isNaN(lo)&&lo>hi);
+  const useD=!(fd1&&fd2&&fd1>fd2);
+  const active=fflag||fcat||fmon||fven||nq||fd1||fd2||fa1.trim()||fa2.trim();$('freset').classList.toggle('hide',!active);
+  let list=rows.filter(r=>(!fflag||r.tags.length)&&(!fcat||r.cat===fcat)&&(!fmon||r.month===fmon)&&(!fven||r.vendor===fven)
+    &&(!nq||(r.notes||'').toLowerCase().includes(nq))
+    &&(!useD||((!fd1||r.date>=fd1)&&(!fd2||r.date<=fd2)))
+    &&(!useLo||(r.amount!==null&&r.amount>=lo))&&(!useHi||(r.amount!==null&&r.amount<=hi)));
+  const am=r=>r.amount===null?-Infinity:r.amount;
+  if(sortMode==='desc')list.sort((a,b)=>am(b)-am(a)||b.date.localeCompare(a.date));
+  else if(sortMode==='asc')list.sort((a,b)=>am(a)-am(b)||b.date.localeCompare(a.date));
+  else list.sort((a,b)=>b.date.localeCompare(a.date)||a.line-b.line);
+  const sum=r2(list.reduce((s,r)=>s+(r.amount===null?0:r.amount),0));
+  $('tsum').innerHTML='<b class="num">'+list.length+'</b> '+(list.length===1?'Eintrag':'Einträge')+' · <b class="num">'+esc(money(sum))+'</b>';
+  const arrow=sortMode==='desc'?' ↓':sortMode==='asc'?' ↑':'';
+  $('tbl').innerHTML='<thead><tr><th>Datum</th><th>Anbieter</th><th>Kategorie</th><th class="r"><button id="sortbtn" title="Nach Betrag sortieren">Betrag'+arrow+'</button></th><th>Anmerkung</th></tr></thead><tbody>'+
+    (list.length?list.map(r=>'<tr><td class="d num">'+esc(r.date.slice(8,10)+'.'+r.date.slice(5,7)+'.'+r.date.slice(0,4))+'</td><td>'+esc(r.vendor)+'</td><td class="c">'+esc(r.cat)+r.tags.map(t=>'<span class="tag">'+esc(t)+'</span>').join('')+'</td><td class="r num">'+(r.amount===null?'–':esc(money(r.amount)))+'</td><td class="note">'+esc(r.notes)+'</td></tr>').join(''):'<tr><td colspan="5" class="mute">Keine Ausgaben für diese Auswahl.</td></tr>')+'</tbody>';
+  $('sortbtn').onclick=()=>{sortMode=sortMode==='date'?'desc':sortMode==='desc'?'asc':'date';drawTable()};
+}
+
+/* ---------- Aktualisieren ---------- */
+async function addFiles(list){
+  const added=[],msgs=[];const wasSample=sources.length&&sources.every(x=>x.sample);
+  for(const f of list){try{const text=decode(await f.arrayBuffer());if(sources.some(s=>s.text===text)){msgs.push('„'+f.name+'“ ist bereits enthalten.');continue}const test=load(f.name,text);
+      if(!test.ok.length){msgs.push('„'+f.name+'“: keine Zeile ließ sich sicher auswerten.');continue}
+      if(wasSample&&!added.length)sources=[];sources.push({name:f.name,text});added.push({name:f.name,months:[...new Set(test.ok.map(r=>r.month))].sort()})}
+    catch(e){msgs.push(e.message||String(e))}}
+  if(added.length){changed=true;render();$('savebtn').classList.remove('hide');
+    msgs.unshift(added.map(a=>'„'+a.name+'“ geladen: '+a.months.map(mLabel).join(', ')+'.').join(' ')+' Für diese Monate gelten jetzt die Zahlen aus der neuen Datei. Zum Behalten: „Als neue Dashboard-Datei speichern“.')}
+  const n=$('notice');n.textContent=msgs.join(' ');n.classList.toggle('hide',!msgs.length);
+}
+function save(){
+  const used=new Set(rows.map(r=>r.src));
+  const json=JSON.stringify(sources.filter((s,i)=>used.has(i))).replace(/</g,'\\u003c');
+  const html=PRISTINE.replace(/(<script type="application\/json" id="src">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+json+b);
+  const blob=new Blob([html],{type:'text/html'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='Ausgaben-Dashboard.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+  const n=$('notice');n.textContent='Gespeichert als „Ausgaben-Dashboard.html“ in deinem Download-Ordner. Ersetze damit die alte Datei – beim nächsten Öffnen ist der neue Stand schon drin.';n.classList.remove('hide');
+}
+$('addbtn').onclick=()=>$('file').click();
+$('file').addEventListener('change',e=>{addFiles([...e.target.files]);e.target.value=''});
+$('savebtn').onclick=save;
+let dc=0;const drop=$('drop');
+document.addEventListener('dragenter',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){dc++;drop.classList.remove('hide')}});
+document.addEventListener('dragleave',()=>{if(--dc<=0){dc=0;drop.classList.add('hide')}});
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();dc=0;drop.classList.add('hide');if(e.dataTransfer.files.length)addFiles([...e.dataTransfer.files])});
+$('fcat').addEventListener('change',e=>{fcat=e.target.value;drawTable()});
+$('fmon').addEventListener('change',e=>{fmon=e.target.value;drawTable()});
+$('fven').addEventListener('change',e=>{fven=e.target.value;drawTable()});
+$('fnote').addEventListener('input',e=>{fnote=e.target.value;drawTable()});
+$('fd1').addEventListener('change',e=>{fd1=e.target.value;drawTable()});
+$('fd2').addEventListener('change',e=>{fd2=e.target.value;drawTable()});
+$('fa1').addEventListener('input',e=>{fa1=e.target.value;drawTable()});
+$('fa2').addEventListener('input',e=>{fa2=e.target.value;drawTable()});
+$('fflag').onclick=()=>{fflag=!fflag;$('fflag').setAttribute('aria-pressed',String(fflag));drawTable()};
+$('freset').onclick=()=>{fflag=false;$('fflag').setAttribute('aria-pressed','false');fcat=fmon=fven=fnote=fd1=fd2=fa1=fa2='';['fcat','fmon','fven','fnote','fd1','fd2','fa1','fa2'].forEach(id=>$(id).value='');drawTable()};
+const ro=new ResizeObserver(()=>{if(A)drawTrend()});ro.observe($('trendfig'));
+render();
+}
+</script>
+</body>
+</html>
