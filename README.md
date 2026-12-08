@@ -54,3 +54,4 @@ Die Daten stecken direkt in der Datei `index.html`. Es gibt keine Datenbank und 
 ## Entstehung
 
 Dieses Dashboard wurde mit **[Claude Code](https://claude.com/claude-code)** von Anthropic erstellt: im Gespräch geplant, gebaut, gegen die Ausgangsdaten nachgerechnet und auf unsaubere Exporte getestet.
+
